@@ -181,6 +181,7 @@ impl AltairState {
             checked_host_versions: HashMap::new(),
             lightbox_media: None,
             browse_results: curated_apps.clone(),
+            browse_catalog_failed: false,
             browse_filter_seq: 0,
             taxonomy,
             curated_apps,
@@ -472,6 +473,7 @@ impl AltairState {
 
     /// Re-runs the SQLite FTS5 browse query with current filter state and merges live WinGet/dev-tool hits.
     pub fn refresh_browse_results(&mut self) {
+        self.browse_catalog_failed = false;
         let trimmed = self.search_text.trim();
         let has_query = !trimmed.is_empty();
         if self
@@ -512,11 +514,30 @@ impl AltairState {
             limit: 250,
             offset: 0,
         };
-        if let Ok(guard) = self.db.lock()
-            && let Ok(rows) = guard.query(&query)
-        {
-            self.browse_results = rows;
-        }
+        // WinGet holds the catalog mutex during its import transaction.
+        // Its completion callback replays the latest filters, even on failure.
+        let result = if self.syncing_index {
+            match self.db.try_lock() {
+                Ok(guard) => guard.query(&query),
+                Err(std::sync::TryLockError::WouldBlock) => Ok(Vec::new()),
+                Err(std::sync::TryLockError::Poisoned(_)) => {
+                    Err(anyhow::anyhow!("Catalog lock poisoned"))
+                }
+            }
+        } else {
+            self.db
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Catalog lock poisoned"))
+                .and_then(|guard| guard.query(&query))
+        };
+        self.browse_results = match result {
+            Ok(rows) => rows,
+            Err(error) => {
+                tracing::warn!("Browse catalog query failed: {error}");
+                self.browse_catalog_failed = true;
+                Vec::new()
+            }
+        };
 
         if has_query
             && allow_winget_raw

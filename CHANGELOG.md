@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browse now applies Favorites and Favorites First to Microsoft Store and developer tool results.
 - Clearing Browse filters now exits Favorites while preserving the Favorites First sort preference.
 - Recognize empty Bun 1.5 global inventories without treating a count of 10 packages as zero.
+- Browse no longer waits for the catalog lock while WinGet imports its index.
+- Browse now clears stale results when a local catalog query fails and offers a retry without resetting the search or filters.
 - Browse now switches sources for WinGet retries, hides unavailable search actions, and offers Clear search when a query alone returns no results.
 
 ## [0.7.1] - 2026-12-28
