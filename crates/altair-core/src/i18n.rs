@@ -37,6 +37,7 @@ fn friendly_locale_name(tag: &str) -> String {
         "it-it" | "it" => "Italiano".to_string(),
         "tr-tr" | "tr" => "Türkçe".to_string(),
         "hi-in" | "hi" => "हिन्दी".to_string(),
+        "th-th" | "th" => "ไทย".to_string(),
         _ => tag.to_string(),
     }
 }
@@ -329,6 +330,28 @@ mod tests {
         assert!(es_info.external_override);
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn thai_locale_resolves_and_formats_args() {
+        let loc = Localizer::new(None, Some("th-TH"), None);
+        assert_eq!(loc.active_tag(), "th-TH");
+        assert_eq!(loc.t("nav-settings"), "ตั้งค่า");
+        let info = loc
+            .available_locales()
+            .iter()
+            .find(|l| l.tag == "th-TH")
+            .expect("embedded Thai locale");
+        assert_eq!(info.display_name, "ไทย");
+        assert_eq!(info.coverage_percent, 100);
+        assert_eq!(
+            loc.tf(
+                "updates-available-heading",
+                &[("count", FluentValue::from(5))],
+            ),
+            "มีอัปเดต 5 รายการ"
+        );
+        assert_eq!(Localizer::new(Some("th"), None, None).active_tag(), "th-TH");
     }
 
     #[test]
